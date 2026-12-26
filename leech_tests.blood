@@ -1014,6 +1014,22 @@ test "category fill follows relative size even when rows change order" {
     assert a.bars[node].share == 0.0 && a.bars[rust].share == 0.0
 }
 
+test "the Categories panel Clean all button opens the existing review" {
+    if std.os.target_os() == 2 { return }
+    let a = with_item(.Node)
+    a.picked = .None
+    a.flow.enabled = true
+    a.resize(1440.0, 900.0)
+    let scene = ui.Scene.open<Msg>(2048, a.w, a.h)
+    let sh = ui.Window.headless(.Dark)
+    let _ = scene.step_with(a, mut sh, ui.OutlineText {}, draw)
+    scene.input_with(mut a, .Down { x: 1260.0, y: 410.0 }, draw, test_action)
+    scene.input_with(mut a, .Up { x: 1260.0, y: 410.0 }, draw, test_action)
+    assert a.bulk.review && a.bulk.nodes.len() == 1 && a.bulk.nodes[0] == 1 && a.jobs.is_empty()
+    a.act(.MoveBulk)
+    assert a.jobs.len() == 1 && a.jobs[0] is .Trash { node: 1, .. }
+}
+
 test "category hover stirs one bar and preserves click filtering" {
     let a = with_item(.Node)
     a.picked = .None
@@ -1150,6 +1166,69 @@ test "bulk cleanup cannot move worktrees, the Trash or a stale selection" {
     a.disk.remove(2)
     a.act(.MoveBulk)
     assert a.jobs.is_empty() && !a.busy && a.bulk.nodes.is_empty()
+}
+
+test "Clean selected reviews every trashable folder in the checked categories" {
+    let a = project_folders()
+    a.act(.CleanCategories(false))
+    assert a.bulk.nodes.is_empty() && !a.bulk.review && a.note.contains("Select a category")
+    a.act(.Category(.Node))
+    a.act(.CleanCategories(false))
+    assert a.bulk.review && a.jobs.is_empty() && a.bulk.nodes.len() == 3 && a.bulk_size() == 35_000_000
+    for node in a.bulk.nodes {
+        let .Some(ix) = a.disk.item_at(node) else { assert false; return }
+        assert a.disk.items[ix].kind == .Node && a.disk.can_trash(node)
+    }
+    a.act(.MoveBulk)
+    assert a.busy && a.bulk.pending == 3 && a.jobs.len() == 3
+}
+
+test "Clean all reviews every eligible category and skips protected or nested folders" {
+    let a = project_folders()
+    a.act(.Category(.Node))
+    a.act(.CleanCategories(true))
+    assert a.filters.categories == 0 && a.bulk.review && a.bulk.nodes.len() == 5 && a.bulk_size() == 75_000_000
+    a.act(.Up)
+    assert !a.bulk.review && a.bulk.nodes.len() == 5
+    a.act(.ClearBulk)
+    a.act(.Size(2))
+    a.act(.CleanCategories(true))
+    assert a.bulk.nodes.is_empty() && !a.bulk.review && a.note.contains("Nothing eligible")
+    a.act(.Size(0))
+    assert a.disk.items[0].node == 6
+    a.disk.items[0].inspect_only = true
+    a.act(.CleanCategories(true))
+    assert a.bulk.review && a.bulk.nodes.len() == 4 && !a.bulk.nodes.contains(6)
+    a.act(.ClearBulk)
+    a.reading = true
+    a.act(.CleanCategories(true))
+    assert a.bulk.nodes.is_empty() && !a.bulk.review
+    a.reading = false
+    let trash = with_item(.Trash)
+    trash.picked = .None
+    trash.act(.CleanCategories(true))
+    assert trash.bulk.nodes.is_empty() && !trash.bulk.review && trash.note.contains("Nothing eligible")
+    let nested = nested_cleanup_folders()
+    nested.act(.CleanCategories(true))
+    assert nested.bulk.review && nested.bulk.nodes.len() == 1 && nested.bulk.nodes[0] == 2
+    nested.act(.MoveBulk)
+    assert nested.jobs.len() == 1 && nested.jobs[0] is .Trash { node: 2, .. }
+}
+
+priv fn nested_cleanup_folders() -> App {
+    let d = Disk.new("/x", 0)
+    d.merge(one(0, 1, 0))
+    d.merge(one(1, 2, 0))
+    d.merge(one(2, 3, 10_000_000))
+    d.merge(one(3, NONE, 5_000_000))
+    d.nodes[2].role = BLOAT
+    d.nodes[3].role = BLOAT
+    d.items.push(Item { node: 2, kind: .Node })
+    d.items.push(Item { node: 3, kind: .Caches })
+    let a = App { place: "/x", disk: move d }
+    a.resize(900.0, 640.0)
+    a.grew(false)
+    move a
 }
 
 test "compact checkboxes, review and confirmation queue each folder once and report partial failure" {

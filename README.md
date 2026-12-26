@@ -114,6 +114,7 @@ Switch to **3D** to follow a large file through its parent folders. Each layer h
 ![Leech showing a folder and a file in the cleanup review](docs/review.jpg)
 
 - In **Cleanup**, check multiple folders across pages. In 3D, open **Review folders** first. Select **Review** to see the paths and combined size. Use **Back** to edit the selection.
+- In **Categories**, check one or more kinds, then **Clean selected** to review every matching folder. **Clean all** reviews every cleanup candidate in the current size, age and search filters. The confirmation lists each path and the combined size. Only **Move to Trash** moves them.
 - Click **This Mac** to clear the file trace and return to the root. Drag the 3D map to turn it.
 
 **Check each path before you move it.** Leech uses file and folder names to identify cleanup candidates. A match can still contain files you need. On macOS, the confirmation moves the selected files or folders to the Trash. Each move can succeed or fail independently. Leech never empties the Trash. The size estimate can differ from the space you recover.
