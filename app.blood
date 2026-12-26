@@ -21,7 +21,7 @@ pub enum Done { Checked { node: u32, review: Review }, Trashed { node: u32, prob
 @derive(Copy, Eq) pub enum Gesture { Select, Extend, Open, Menu }
 
 @derive(Eq) pub enum Msg {
-    ToggleFolder(u32), ToggleItem(u32), ClearBulk, ReviewBulk, MoveBulk, FileLocation, ReviewList, ThreeD(bool), Replay, Pause, Detail, Large, Trace(u32), Release { x: f32, y: f32 },
+    ToggleFolder(u32), ToggleItem(u32), ClearBulk, ReviewBulk, MoveBulk, CleanCategories(bool), FileLocation, ReviewList, ThreeD(bool), Replay, Pause, Detail, Large, Trace(u32), Release { x: f32, y: f32 },
     Trees(bool), CheckTree(bool), Search(str), Size(u64), StirCategory { kind: Kind, x: f32 }, Category(Kind), ResetFilters, Layout(bool), Sort, Page(bool), Locate,
     Hover { x: f32, y: f32 }, Leave, Press { x: f32, y: f32, gesture: Gesture }, Go(u32), Up, Age(u64), Pick(u32), Drain, Reveal, OpenFolder, CopyPath, Rescan,
     Browse, Home, Volumes, MountAt(u64), DismissNavigation
@@ -339,7 +339,7 @@ pub fn App.act(mut a: App, msg: Msg) {
     match msg {
         .Browse | .Home | .Volumes | .MountAt(_) | .DismissNavigation => { a.navigate(msg); return }
         .Up if a.volumes.is_some() => { a.volumes = .None; return }
-        .Drain | .MoveBulk | .CheckTree(_) | .Rescan if a.navigating => return
+        .Drain | .MoveBulk | .CheckTree(_) | .Rescan | .CleanCategories(_) if a.navigating => return
         _ => {}
     }
     if !a.bulk.nodes.is_empty() {
@@ -351,7 +351,7 @@ pub fn App.act(mut a: App, msg: Msg) {
             .OpenFolder | .CopyPath => return
             .ToggleFolder(_) if a.selecting_items() => return
             .Press { .. } | .Release { .. } | .ToggleItem(_) if a.selecting_items() => {}
-            .ToggleFolder(_) | .ReviewBulk | .MoveBulk | .ClearBulk | .Sort | .Page(_) | .Hover { .. } | .Leave | .StirCategory { .. } | .Pause | .Detail => {}
+            .ToggleFolder(_) | .ReviewBulk | .MoveBulk | .CleanCategories(_) | .ClearBulk | .Sort | .Page(_) | .Hover { .. } | .Leave | .StirCategory { .. } | .Pause | .Detail => {}
             _ => a.bulk = Bulk {}
         }
     }
@@ -361,6 +361,7 @@ pub fn App.act(mut a: App, msg: Msg) {
         .ClearBulk => { a.bulk = Bulk {} }
         .ReviewBulk => a.review_selection()
         .MoveBulk => a.move_selection()
+        .CleanCategories(all) => a.review_categories(all)
         .FileLocation => { if a.flow.pinned != NONE { a.picked = .Some(a.flow.pinned); a.armed = false; a.note = "" } }
         .ReviewList => { a.review = !a.review }
         .ThreeD(on) => {

@@ -111,6 +111,49 @@ fn App.review_selection(mut a: App) {
     a.bulk.review = true
 }
 
+/// Review every trashable folder in the checked categories, or in every category.
+/// Size, age and search filters still apply. The existing confirmation moves them.
+fn App.review_categories(mut a: App, all: bool) {
+    if a.busy || a.reading || a.filters.trees { return }
+    if std.os.target_os() == 2 { return }
+    if !all && a.filters.categories == 0 {
+        a.note = "Select a category to clean."
+        return
+    }
+    if all && a.filters.categories != 0 {
+        a.filters.categories = 0
+        a.matches_only = a.filters.active()
+        a.picked = .None
+        a.hover = .None
+        a.note = ""
+        a.mouse = .None
+        a.past.clear()
+        a.zoom = 1.0
+        a.disk.measure(a.filters, a.focus)
+        a.collect_results()
+        a.aim()
+        a.lay_out(true)
+    }
+    a.picked = .None
+    a.armed = false
+    a.note = ""
+    a.bulk = Bulk {}
+    for it in a.disk.items {
+        if !a.disk.can_trash(it.node) { continue }
+        if !all && !a.filters.selected(it.kind) { continue }
+        let nested = for other in a.bulk.nodes {
+            if a.disk.under(it.node, other) { break true }
+        } else { false }
+        if nested { continue }
+        a.bulk.nodes.push(it.node)
+    }
+    if a.bulk.nodes.is_empty() {
+        a.note = "Nothing eligible to move to Trash."
+        return
+    }
+    a.review_selection()
+}
+
 fn App.bulk_size(a: App) -> u64 {
     let bytes: u64 = 0
     for node in a.bulk.nodes { bytes += a.disk.bytes(node) }

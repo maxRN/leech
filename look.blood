@@ -453,12 +453,12 @@ priv fn tree_panel(a: App, mut v: ui.View<Msg>, w: f32) {
 }
 
 priv fn categories(a: App, d: Disk, mut v: ui.View<Msg>, inner: f32) {
+    let selected = a.filters.categories
+    let n: u64 = 0
+    for k in KINDS { if (selected & k.bit()) != 0 { n += 1 } }
     v.row("filters", ui.Box { h: .Fixed(22.0), align: .Center }) { mut v =>
         v.text("header", "Categories", font(mut v, 12.0, ui.FACE_SEMIBOLD, 0.84))
         v.space()
-        let selected = a.filters.categories
-        let n: u64 = 0
-        for k in KINDS { if (selected & k.bit()) != 0 { n += 1 } }
         v.text("hint", if n == 0 { "Select one or more" } else { "$n selected" }, font(mut v, 11.5, ui.FACE_MEDIUM, 0.6))
     }
     let count = kinds_of(a, d).len()
@@ -468,6 +468,17 @@ priv fn categories(a: App, d: Disk, mut v: ui.View<Msg>, inner: f32) {
         v.spacer("scrollGap", .Fill, .Fixed(6.0))
         v.text("hint", "Scroll for all $count categories", font(mut v, 11.5, ui.FACE_REGULAR, 0.64))
     } else { kinds(a, d, mut v, inner) }
+    if std.os.target_os() == 2 { return }
+    v.spacer("cleanGap", .Fill, .Fixed(8.0))
+    v.row("clean", ui.Box { w: .Fixed(inner), gap: 6.0, h: .Fixed(28.0) }) { mut v =>
+        if n > 0 {
+            let half = (inner - 6.0) * 0.5
+            v.button_box("cleanSelected", "Clean selected", .Fixed(half), .Fixed(28.0), control(mut v, true), .CleanCategories(false))
+            v.button_box("cleanAll", "Clean all", .Fixed(half), .Fixed(28.0), control(mut v, false), .CleanCategories(true))
+        } else {
+            v.button_box("cleanAll", "Clean all", .Fixed(inner), .Fixed(28.0), control(mut v, false), .CleanCategories(true))
+        }
+    }
 }
 
 /// On Windows, volume capacity and logical scan totals cannot share a stack.
@@ -517,7 +528,10 @@ priv fn kinds_of(a: App, d: Disk) -> Vec<Kind> {
 }
 
 /// How many kinds fit above the list or the card.
-priv fn kind_room(a: App) -> u64 { std.num.max((a.h - (if a.flow.open { 465.0 } else { 431.0 }) - (if a.picked.is_some() { 210.0 } else { 38.0 + a.page_size().to_f32() * 36.0 })) / 33.0, 1.0).to_u64() }
+priv fn kind_room(a: App) -> u64 {
+    let chrome = (if a.flow.open { 465.0 } else { 431.0 }) + (if std.os.target_os() == 2 { 0.0 } else { 36.0 })
+    std.num.max((a.h - chrome - (if a.picked.is_some() { 210.0 } else { 38.0 + a.page_size().to_f32() * 36.0 })) / 33.0, 1.0).to_u64()
+}
 
 /// One row per kind. The red behind the row is its share of the largest kind.
 priv fn kinds(a: App, d: Disk, mut v: ui.View<Msg>, w: f32) {
